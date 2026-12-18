@@ -52,7 +52,7 @@ jobs:
       uses: softprops/action-gh-release@v3
       with:
         files: |
-          samplebench-ext-nord_reader-v${{ steps.project_version.outputs.version }}
+          samplebench-ext-nord_reader-v${{ steps.project_version.outputs.version }}.zip
           checksums.txt
-        tag_name: samplebench-ext-kurzweil-v${{ steps.project_version.outputs.version }}
+        tag_name: v${{ steps.project_version.outputs.version }}
         generate_release_notes: true
