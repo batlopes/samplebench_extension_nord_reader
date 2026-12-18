@@ -1,0 +1,58 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: write
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Run teste
+      run: cargo test
+    - name: Run linter
+      run: cargo clippy --all-targets -- -D warnings
+
+  build:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+    - uses: actions/checkout@v4
+    - name: Setup Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: wasm32-unknown-unknown
+        components: clippy
+    - name: Ler versão do Cargo.toml
+      id: project_version
+      shell: bash
+      run: |
+        set -euo pipefail
+        VERSION=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+    
+    - name: Build web assembly module
+      run: bash scripts/build.sh
+    - name: Create release dir
+      run: mkdir -p nord_reader
+    - name: add release files
+      run: cp -r dist extension.toml nord_reader
+    - name: Compact files
+      run: zip -r samplebench-ext-nord_reader-v${{ steps.project_version.outputs.version }}.zip nord_reader
+    
+    - name: Criar ou atualizar Release
+      uses: softprops/action-gh-release@v3
+      with:
+        files: |
+          samplebench-ext-nord_reader-v${{ steps.project_version.outputs.version }}
+          checksums.txt
+        tag_name: samplebench-ext-kurzweil-v${{ steps.project_version.outputs.version }}
+        generate_release_notes: true
