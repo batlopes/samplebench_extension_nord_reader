@@ -1,0 +1,12 @@
+# Rust and WASM build outputs
+/target/
+/dist/
+
+# Reference documentation directories (not versioned)
+/nord_file_docs/
+/samplebench_docs/
+
+# IDE and OS files
+/.idea/
+.DS_Store
+*.swp

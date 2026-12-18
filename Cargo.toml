@@ -1,0 +1,16 @@
+[package]
+name = "samplebench_ext_nord_reader"
+version = "0.1.0"
+edition = "2021"
+description = "Read-only SampleBench WASM extension for Nord Piano (.npno) and Nord Sample 4 (.nsmp4) files."
+
+[lib]
+name = "nord_reader"
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
