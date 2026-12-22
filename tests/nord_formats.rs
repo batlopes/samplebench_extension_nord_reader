@@ -289,12 +289,12 @@ fn npno_v1_stereo_multi_block_pedal_release_and_decay() {
     let blk1 = make_block(100 + (emit_per_blk as i16) * 3);
 
     let mut key_root = [0xFFu8; 128];
-    key_root[48..=72].fill(56); // MIDI root = 56 + 4 = 60 (C4)
+    key_root[48..=72].fill(60); // MIDI root = 60 (C4)
 
     let specs = vec![
         // flags = 0 (Attack), strong (floor = 0), 2 blocks with loop + decay
         SynthNpnoRecord {
-            internal_root: 56,
+            internal_root: 60,
             flags: 0,
             floor: 0,
             order: 1,
@@ -307,7 +307,7 @@ fn npno_v1_stereo_multi_block_pedal_release_and_decay() {
         },
         // flags = 0 (Attack), soft (floor = 40), 1 block
         SynthNpnoRecord {
-            internal_root: 56,
+            internal_root: 60,
             flags: 0,
             floor: 40,
             order: 0,
@@ -320,7 +320,7 @@ fn npno_v1_stereo_multi_block_pedal_release_and_decay() {
         },
         // flags = 1 (Pedal), 1 block
         SynthNpnoRecord {
-            internal_root: 56,
+            internal_root: 60,
             flags: 1,
             floor: 0,
             order: 0,
@@ -333,7 +333,7 @@ fn npno_v1_stereo_multi_block_pedal_release_and_decay() {
         },
         // flags = 2 (Release), 1 block
         SynthNpnoRecord {
-            internal_root: 56,
+            internal_root: 60,
             flags: 2,
             floor: 20,
             order: 0,
@@ -371,6 +371,11 @@ fn npno_v1_stereo_multi_block_pedal_release_and_decay() {
     assert_eq!(s0.loop_start, 200);
     assert_eq!(s0.loop_end, 600);
     assert_eq!(s0.root_key, 60);
+    let z0 = &inst.layers[0].zones[0];
+    assert_eq!(z0.key_low, 48);
+    assert_eq!(z0.key_high, 72);
+    assert_eq!(z0.root_key, Some(60));
+    assert!(z0.key_low <= 60 && 60 <= z0.key_high);
 
     // Verify first sample of ch0 and ch1 in block 0 and block 1
     let ch0_0 = bank.pcm[s0.pcm_offset_samples];
@@ -405,11 +410,11 @@ fn npno_legacy_v0_crc16_and_floor_scale() {
     let emit_per_blk = ((stride * 8 - 16) / (bits as usize)) / channels - 64;
 
     let mut key_root = [0xFFu8; 128];
-    key_root[60] = 56;
+    key_root[60] = 60;
 
     let specs = vec![
         SynthNpnoRecord {
-            internal_root: 56,
+            internal_root: 60,
             flags: 0,
             floor: 0,
             order: 0,
@@ -421,7 +426,7 @@ fn npno_legacy_v0_crc16_and_floor_scale() {
             decay_coeff: 0x0080_0000,
         },
         SynthNpnoRecord {
-            internal_root: 56,
+            internal_root: 60,
             flags: 0,
             floor: 10, // scaled x5 => 50
             order: 0,
