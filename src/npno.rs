@@ -17,7 +17,8 @@ const MAX_HOST_PCM_BYTES: u64 = 1024 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 struct NpnoRecord {
-    root_key: u8,
+    internal_root: u8,
+    midi_root: u8,
     audio_offset: u32,
     flags: u8,
     floor: u32,
@@ -213,7 +214,8 @@ pub fn read_npno(src: &dyn ByteSource) -> Result<BankOutput, String> {
         }
 
         let decay_coeff = read_u32_be(rec, 0x2E);
-        let root_key = record_roots[i];
+        let internal_root = record_roots[i];
+        let midi_root = internal_root.saturating_add(4).min(127);
 
         let rec_samples = (frame_count as usize)
             .checked_mul(channels)
@@ -223,7 +225,8 @@ pub fn read_npno(src: &dyn ByteSource) -> Result<BankOutput, String> {
             .ok_or_else(|| "Total PCM sample count overflow".to_string())?;
 
         records.push(NpnoRecord {
-            root_key,
+            internal_root,
+            midi_root,
             audio_offset,
             flags,
             floor,
@@ -289,7 +292,7 @@ pub fn read_npno(src: &dyn ByteSource) -> Result<BankOutput, String> {
         samples.push(SampleMeta {
             name: format!(
                 "{}_{}_f{:03}",
-                midi_note_name(rec.root_key),
+                midi_note_name(rec.midi_root),
                 flag_tag,
                 rec.floor
             ),
@@ -297,7 +300,7 @@ pub fn read_npno(src: &dyn ByteSource) -> Result<BankOutput, String> {
             bit_depth: 16,
             num_channels: channels,
             num_frames: rec.frame_count,
-            root_key: rec.root_key,
+            root_key: rec.midi_root,
             fine_tune_cents: 0,
             sample_start: 0,
             sample_end: rec.frame_count,
@@ -322,9 +325,9 @@ pub fn read_npno(src: &dyn ByteSource) -> Result<BankOutput, String> {
     let mut pedal_layer = Layer::new("Pedal", TriggerMode::Attack);
     let mut release_layer = Layer::new("Release", TriggerMode::Release);
 
-    // Group records by (root_key, flags)
-    for root_key in 0u8..128 {
-        let ranges = &key_ranges_by_root[root_key as usize];
+    // Group records by (internal_root, flags)
+    for internal_root in 0u8..128 {
+        let ranges = &key_ranges_by_root[internal_root as usize];
         if ranges.is_empty() {
             continue;
         }
@@ -333,7 +336,7 @@ pub fn read_npno(src: &dyn ByteSource) -> Result<BankOutput, String> {
             let group_indices: Vec<usize> = records
                 .iter()
                 .enumerate()
-                .filter(|(_, r)| r.root_key == root_key && r.flags == flag)
+                .filter(|(_, r)| r.internal_root == internal_root && r.flags == flag)
                 .map(|(idx, _)| idx)
                 .collect();
 
@@ -363,7 +366,7 @@ pub fn read_npno(src: &dyn ByteSource) -> Result<BankOutput, String> {
                         key_high,
                         vel_low,
                         vel_high,
-                        root_key: Some(rec.root_key),
+                        root_key: Some(rec.midi_root),
                         fine_tune_cents: 0,
                         attenuation_db: 0.0,
                         pan: 0.0,
@@ -572,21 +575,22 @@ pub fn npno_velocity_ranges(floors: &[u32]) -> Vec<Option<(u8, u8)>> {
     ranges
 }
 
-/// Groups contiguous MIDI keys sharing the same internal root key.
+/// Groups contiguous internal keys sharing the same internal root key and
+/// converts them to standard MIDI key ranges (`internal + 4`, within `0..=127`).
 fn compute_key_ranges_by_root(key_root: &[u8; 128]) -> Vec<Vec<(u8, u8)>> {
     let mut by_root: Vec<Vec<(u8, u8)>> = vec![Vec::new(); 128];
     let mut k = 0usize;
-    while k < 128 {
+    while k < 124 {
         let root = key_root[k];
         if root == 0xFF {
             k += 1;
             continue;
         }
-        let start = k as u8;
-        while k + 1 < 128 && key_root[k + 1] == root {
+        let start = (k + 4) as u8;
+        while k + 1 < 124 && key_root[k + 1] == root {
             k += 1;
         }
-        let end = k as u8;
+        let end = (k + 4) as u8;
         by_root[root as usize].push((start, end));
         k += 1;
     }

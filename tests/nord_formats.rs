@@ -289,12 +289,13 @@ fn npno_v1_stereo_multi_block_pedal_release_and_decay() {
     let blk1 = make_block(100 + (emit_per_blk as i16) * 3);
 
     let mut key_root = [0xFFu8; 128];
-    key_root[48..=72].fill(60); // MIDI root = 60 (C4)
+    // Internal keys 44..=68 with internal root 56 -> MIDI 48..=72 with MIDI root 60 (C4)
+    key_root[44..=68].fill(56);
 
     let specs = vec![
         // flags = 0 (Attack), strong (floor = 0), 2 blocks with loop + decay
         SynthNpnoRecord {
-            internal_root: 60,
+            internal_root: 56,
             flags: 0,
             floor: 0,
             order: 1,
@@ -307,7 +308,7 @@ fn npno_v1_stereo_multi_block_pedal_release_and_decay() {
         },
         // flags = 0 (Attack), soft (floor = 40), 1 block
         SynthNpnoRecord {
-            internal_root: 60,
+            internal_root: 56,
             flags: 0,
             floor: 40,
             order: 0,
@@ -320,7 +321,7 @@ fn npno_v1_stereo_multi_block_pedal_release_and_decay() {
         },
         // flags = 1 (Pedal), 1 block
         SynthNpnoRecord {
-            internal_root: 60,
+            internal_root: 56,
             flags: 1,
             floor: 0,
             order: 0,
@@ -333,7 +334,7 @@ fn npno_v1_stereo_multi_block_pedal_release_and_decay() {
         },
         // flags = 2 (Release), 1 block
         SynthNpnoRecord {
-            internal_root: 60,
+            internal_root: 56,
             flags: 2,
             floor: 20,
             order: 0,
@@ -410,11 +411,11 @@ fn npno_legacy_v0_crc16_and_floor_scale() {
     let emit_per_blk = ((stride * 8 - 16) / (bits as usize)) / channels - 64;
 
     let mut key_root = [0xFFu8; 128];
-    key_root[60] = 60;
+    key_root[56] = 56; // internal 56 -> MIDI 60 (C4)
 
     let specs = vec![
         SynthNpnoRecord {
-            internal_root: 60,
+            internal_root: 56,
             flags: 0,
             floor: 0,
             order: 0,
@@ -426,7 +427,7 @@ fn npno_legacy_v0_crc16_and_floor_scale() {
             decay_coeff: 0x0080_0000,
         },
         SynthNpnoRecord {
-            internal_root: 60,
+            internal_root: 56,
             flags: 0,
             floor: 10, // scaled x5 => 50
             order: 0,
