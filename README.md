@@ -1,6 +1,6 @@
-# SampleBench Nord Reader (`.npno` / `.nsmp4`)
+# SampleBench Nord Reader (`.npno` / `.nsmp` / `.nsmp3` / `.nsmp4`)
 
-Read-only WebAssembly (`sb_v1`) extension for **SampleBench** that loads **Nord Piano Library (`.npno`)** and **Nord Sample 4 (`.nsmp4`)** files directly into SampleBench's unified `SampleBank` IR (`schema_version = 1`).
+Read-only WebAssembly (`sb_v1`) extension for **SampleBench** that loads **Nord Piano Library (`.npno`)** and **Nord Sample 2/3/4 (`.nsmp`, `.nsmp3`, `.nsmp4`)** files directly into SampleBench's unified `SampleBank` IR (`schema_version = 1`).
 
 ## Features
 
@@ -12,11 +12,11 @@ Read-only WebAssembly (`sb_v1`) extension for **SampleBench** that loads **Nord 
   - Maps `flags = 0` (`Attack`), `flags = 1` (`Pedal`, when present), and `flags = 2` (`Release`, when present) as separate `Layer`s inside the same `Instrument`.
   - Maps post-loop decay (`+0x2E`, Q1.23) and `loop_start` to per-zone `Articulation.amp_envelope` (`hold_secs` + `decay_secs` RT60).
 
-- **Nord Sample 4 (`.nsmp4`)**
-  - Supports `CBIN` v1 + `NSMP` v4 (`file_version / 100 == 4`) with IEEE CRC-32 verification.
-  - Parses `hdr` (v11), `map` (v21), and `stk` (v11) chunks while safely skipping auxiliary chunks (`cat`, `sty`, `meta`).
-  - Full v4 binomial predictive audio decoder (orders `0..4`, `bit_width = 0` or `2..16`, MSB-first per-channel `u32be` bitstream, continuous inter-block predictor history).
-  - Preserves nominal per-sample sample rates, block-aligned forward loops, instrument/note tuning, and combined instrument/note/sample gains without clipping PCM.
+- **Nord Sample 2 / 3 / 4 (`.nsmp` / `.nsmp3` / `.nsmp4`)**
+  - Supports legacy **`.nsmp` v2** (`CBIN` v0 + `NWS` payload, CRC-16/CCITT-FALSE trailer, 24-bit word addressing, `map` v9, `stk` v8, 24-bit interleaved binomial predictor codec; derives instrument name from host file path with `"NSMP"` fallback).
+  - Supports **`.nsmp3`** (`CBIN` v1 + `NSMP` v3, `file_version` 300/301, payload `30`, `hdr` v10, `map` v12/v14, `stk` v10/v11) and **`.nsmp4`** (`CBIN` v1 + `NSMP` v4, `file_version` 410, payload `40`, `hdr` v11, `map` v21, `stk` v11) with IEEE CRC-32 verification.
+  - Full binomial predictive audio decoder (orders `0..4`, `bit_width = 0` or `2..16`, continuous inter-block predictor history) supporting v2 24-bit interleaved, v3 32-bit interleaved (`frame → channel`), and v4 32-bit per-channel MSB-first bitstreams.
+  - Preserves nominal per-sample sample rates, block-aligned forward loops, instrument/zone/note tuning, and combined gains without clipping PCM.
 
 - **WASM Sandbox & Memory Efficiency**
   - Pure Rust with **zero external crate dependencies**.
@@ -58,7 +58,7 @@ cp extension.toml ~/.config/samplebench/extensions/nord_reader/
 cp dist/nord_reader.wasm ~/.config/samplebench/extensions/nord_reader/dist/
 ```
 
-Then open **SampleBench**, go to **`Settings → Extensions…`**, and click **Reload**. Both `.npno` and `.nsmp4` will appear automatically in the Explorer filter and Open dialogs.
+Then open **SampleBench**, go to **`Settings → Extensions…`**, and click **Reload**. `.npno`, `.nsmp`, `.nsmp3`, and `.nsmp4` will appear automatically in the Explorer filter and Open dialogs.
 
 ## Project Structure
 
@@ -74,7 +74,7 @@ Then open **SampleBench**, go to **`Settings → Extensions…`**, and click **R
 │   ├── checksum.rs       # Streaming CRC-32 IEEE and CRC-16/CCITT-FALSE
 │   ├── ir.rs             # SampleBench BankInterchange v1 model, validator, JSON serializer
 │   ├── npno.rs           # Nord Piano (.npno) parser, codec, and IR mapper
-│   └── nsmp4.rs          # Nord Sample 4 (.nsmp4) parser, codec, and IR mapper
+│   └── nsmp4.rs          # Nord Sample 2/3/4 (.nsmp/.nsmp3/.nsmp4) parser, codecs, and IR mapper
 └── tests/
-    └── nord_formats.rs   # Synthetic integration tests for NPNO and NSMP4
+    └── nord_formats.rs   # Synthetic integration tests for NPNO, NSMP v2, NSMP3, and NSMP4
 ```
