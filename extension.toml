@@ -1,10 +1,10 @@
 [extension]
 id = "community.nord_reader"
-name = "Nord Library Reader (NPNO / NSMP4)"
+name = "Nord Library Reader (NPNO / NSMP)"
 version = "0.1.0"
 api_version = "^0.1.0"
 author = "SampleBench Community"
-description = "Read-only loader for Nord Piano Library (.npno) and Nord Sample 4 (.nsmp4) files."
+description = "Read-only loader for Nord Piano Library (.npno) and Nord Sample 2/3/4 (.nsmp, .nsmp3, .nsmp4) files."
 entry = "dist/nord_reader.wasm"
 
 [permissions]
@@ -18,6 +18,24 @@ timeout_ms = 120000
 id = "npno"
 name = "Nord Piano Library"
 extensions = ["npno"]
+can_read = true
+can_write = false
+supports_multisample = true
+supports_velocity_splits = true
+
+[[formats]]
+id = "nsmp"
+name = "Nord Sample (v2)"
+extensions = ["nsmp"]
+can_read = true
+can_write = false
+supports_multisample = true
+supports_velocity_splits = false
+
+[[formats]]
+id = "nsmp3"
+name = "Nord Sample 3"
+extensions = ["nsmp3"]
 can_read = true
 can_write = false
 supports_multisample = true
