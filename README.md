@@ -14,7 +14,7 @@ Read-only WebAssembly (`sb_v1`) extension for **SampleBench** that loads **Nord 
 
 - **Nord Sample 2 / 3 / 4 (`.nsmp` / `.nsmp3` / `.nsmp4`)**
   - Supports legacy **`.nsmp` v2** (`CBIN` v0 + `NWS` payload, CRC-16/CCITT-FALSE trailer, 24-bit word addressing, `map` v9, `stk` v8, 24-bit interleaved binomial predictor codec; derives instrument name from host file path with `"NSMP"` fallback).
-  - Supports **`.nsmp3`** (`CBIN` v1 + `NSMP` v3, `file_version` 300/301, payload `30`, `hdr` v10, `map` v12/v14, `stk` v10/v11) and **`.nsmp4`** (`CBIN` v1 + `NSMP` v4, `file_version` 410, payload `40`, `hdr` v11, `map` v21, `stk` v11) with IEEE CRC-32 verification.
+  - Supports **`.nsmp3`** (`CBIN` v0/CRC-16 and `CBIN` v1/CRC-32 + `NSMP` v3, `file_version` 300/301, payload `30`, `hdr` v10, `map` v12/v14, `stk` v10/v11) and **`.nsmp4`** (`CBIN` v1/CRC-32 + `NSMP` v4, `file_version` 410, payload `40`, `hdr` v11, `map` v21, `stk` v11).
   - Full binomial predictive audio decoder (orders `0..4`, `bit_width = 0` or `2..16`, continuous inter-block predictor history) supporting v2 24-bit interleaved, v3 32-bit interleaved (`frame → channel`), and v4 32-bit per-channel MSB-first bitstreams.
   - Preserves nominal per-sample sample rates, block-aligned forward loops, instrument/zone/note tuning, and combined gains without clipping PCM.
 

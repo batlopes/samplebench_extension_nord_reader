@@ -13,7 +13,7 @@ This repository implements a **read-only** SampleBench WebAssembly extension (`s
 - `src/checksum.rs` — Streaming (64 KiB chunk) CRC-32 IEEE and CRC-16/CCITT-FALSE.
 - `src/ir.rs` — `BankOutput` (`BankInterchange` v1), invariant checks matching `sb_core::SampleBank::validate()`, zero-dependency JSON serializer, and zero-copy little-endian `f32` planar PCM view.
 - `src/npno.rs` — `.npno` container (v1 + legacy v0), `CNSP` metadata, record table (`0x76` bytes), LSB-first binomial predictor codec with 64-frame overlap validation, `npno_velocity_ranges()`, and IR builder.
-- `src/nsmp4.rs` — `.nsmp` v2 (`CBIN` v0 + `NWS` 24-bit, `map` v9, `stk` v8), `.nsmp3` (`CBIN` v1 + `NSMP` v3, `map` v12/v14, `stk` v10/v11), and `.nsmp4` (`CBIN` v1 + `NSMP` v4, `map` v21, `stk` v11) parsers, MSB-first binomial predictor codecs, and IR builders.
+- `src/nsmp4.rs` — `.nsmp` v2 (`CBIN` v0 + `NWS` 24-bit, `map` v9, `stk` v8), `.nsmp3` (`CBIN` v0/CRC-16 and `CBIN` v1/CRC-32 + `NSMP` v3, `map` v12/v14, `stk` v10/v11), and `.nsmp4` (`CBIN` v1 + `NSMP` v4, `map` v21, `stk` v11) parsers, MSB-first binomial predictor codecs, and IR builders.
 - `tests/nord_formats.rs` — Native integration tests using synthetic binary encoders/fixtures for `.npno`, `.nsmp` v2, `.nsmp3`, and `.nsmp4`.
 
 ## Non-Negotiable Constraints
