@@ -1144,3 +1144,70 @@ fn extracts_filename_stem_from_host_request_json() {
     assert_eq!(extract_filename_stem_from_req(r#"{"format_id":"nsmp"}"#), None);
 }
 
+#[test]
+fn nsmp3_cbin_v0_crc16_payload_at_0x18() {
+    let mut payload = Vec::new();
+    payload.extend_from_slice(b"NSMP");
+    payload.extend_from_slice(&30u32.to_be_bytes());
+    payload.extend_from_slice(&4u32.to_be_bytes());
+    payload.extend_from_slice(&2u16.to_be_bytes());
+    payload.extend_from_slice(&12u16.to_be_bytes());
+
+    let mut hdr = vec![0u8; 112];
+    hdr[0x0A..0x0A + 13].copy_from_slice(b"Celestial Pad");
+    hdr[0x4C..0x4C + 9].copy_from_slice(b"AW stereo");
+    push_chunk(&mut payload, b"\0hdr", 10, &hdr);
+
+    let mut map = vec![0u8; 0x307];
+    map[0..3].copy_from_slice(&0x10_0000u32.to_be_bytes()[1..4]);
+    for n in 0..128 {
+        let off = 0x006 + n * 6;
+        map[off..off + 3].copy_from_slice(&0x10_0000u32.to_be_bytes()[1..4]);
+    }
+    map[0x306] = 1;
+    map.extend_from_slice(&[60, 108, 0]);
+    map.extend_from_slice(&1u16.to_be_bytes());
+    map.extend_from_slice(&1u32.to_be_bytes());
+    map.extend_from_slice(&0u16.to_be_bytes());
+    push_chunk(&mut payload, b"\0map", 12, &map);
+
+    let b0_l: Vec<i16> = (0..12).map(|i| 15 * (i + 1)).collect();
+    let b0_r: Vec<i16> = (0..12).map(|i| -15 * (i + 1)).collect();
+    let mut hist = [[0i32; 4]; 2];
+    let blk0 = encode_nsmp3_block(&[&b0_l, &b0_r], 0, 12, &mut hist);
+
+    let stk_data_rel = payload.len() + 12;
+    let gap = (4 - ((stk_data_rel + 0x3D) % 4)) % 4;
+    let audio_start_rel = stk_data_rel + 0x3D + gap;
+    let loop_end_rel = audio_start_rel + blk0.len();
+
+    let mut stk = vec![0u8; 0x3D + gap];
+    stk[0x00..0x04].copy_from_slice(&1u32.to_be_bytes());
+    stk[0x04..0x06].copy_from_slice(&60u16.to_be_bytes());
+    stk[0x06..0x08].copy_from_slice(&35_002u16.to_be_bytes());
+    stk[0x08] = 2;
+    stk[0x12..0x16].copy_from_slice(&((audio_start_rel / 4) as u32).to_be_bytes());
+    stk[0x24..0x28].copy_from_slice(&((audio_start_rel / 4) as u32).to_be_bytes());
+    stk[0x2D..0x31].copy_from_slice(&((loop_end_rel / 4) as u32).to_be_bytes());
+    stk.extend_from_slice(&blk0);
+    stk.extend_from_slice(&0x0080_0040u32.to_be_bytes());
+    push_chunk(&mut payload, b"\0stk", 10, &stk);
+
+    let mut file = vec![0u8; 0x18];
+    file[0..4].copy_from_slice(b"CBIN");
+    file[4..8].copy_from_slice(&0u32.to_le_bytes()); // CBIN v0
+    file[8..12].copy_from_slice(b"nsmp");
+    file[20..24].copy_from_slice(&300u32.to_le_bytes()); // 3.00
+    file.extend_from_slice(&payload);
+    let mut crc16 = Crc16Ccitt::new();
+    crc16.update(&file);
+    file.extend_from_slice(&crc16.finalize().to_le_bytes());
+
+    let bank = read_nord_file(&SliceSource(&file)).expect("CBIN v0 NSMP3 decode should succeed");
+    assert_eq!(bank.name, "Celestial Pad (AW stereo)");
+    assert_eq!(bank.samples[0].num_frames, 12);
+    assert_eq!(bank.samples[0].num_channels, 2);
+    assert!((bank.pcm[0] - 15.0 / 32768.0).abs() < 1e-6);
+    assert!((bank.pcm[12] - (-15.0 / 32768.0)).abs() < 1e-6);
+}
+

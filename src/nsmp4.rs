@@ -88,56 +88,85 @@ pub fn read_nsmp_with_name(
     }
 
     let container_version = read_u32_le(&cbin, 0x04);
-    if container_version == 0 {
-        return read_nsmp_v2_nws(src, fallback_name);
-    }
-    if container_version != 1 {
-        return Err(format!(
-            "Unsupported NSMP container version {container_version} (expected 0 for .nsmp v2 or 1 for .nsmp3/.nsmp4)"
-        ));
-    }
+    let file_version = read_u32_le(&cbin, 0x14);
+    let (payload_base, payload_end) = match container_version {
+        0 => {
+            let payload_tag = read_array::<4>(src, NWS_PAYLOAD_BASE)?;
+            if &payload_tag == b"NWS\0" {
+                return read_nsmp_v2_nws(src, fallback_name);
+            }
+            if &payload_tag != b"NSMP" {
+                return Err(
+                    "Unsupported CBIN v0 nsmp payload (expected NWS\\0 or NSMP)".to_string()
+                );
+            }
+            let file_major = file_version / 100;
+            if file_major != 3 && file_major != 4 {
+                return Err(format!(
+                    "Unsupported NSMP file version {file_version} (only .nsmp3 and .nsmp4 are supported)"
+                ));
+            }
+            if file_size < NWS_PAYLOAD_BASE + 0x10 + 2 {
+                return Err("File is shorter than the legacy NSMP header".to_string());
+            }
+            let trailer = read_array::<2>(src, file_size - 2)?;
+            let expected_crc = read_u16_le(&trailer, 0);
+            let actual_crc = crc16_ccitt_stream(src, 0, file_size - 2)?;
+            if actual_crc != expected_crc {
+                return Err(format!(
+                    "Legacy NSMP CRC16 does not match its trailer (expected 0x{expected_crc:04X}, got 0x{actual_crc:04X})"
+                ));
+            }
+            (NWS_PAYLOAD_BASE, file_size - 2)
+        }
+        1 => {
+            if file_size < NSMP_FIRST_CHUNK {
+                return Err("File is shorter than the NSMP header".to_string());
+            }
+            let file_major = file_version / 100;
+            if file_major != 3 && file_major != 4 {
+                return Err(format!(
+                    "Unsupported NSMP file version {file_version} (only .nsmp3 and .nsmp4 are supported)"
+                ));
+            }
+            let hdr_cbin = read_array::<0x2C>(src, 0)?;
+            let expected_crc = read_u32_le(&hdr_cbin, 0x18);
+            let actual_crc = crc32_stream(src, NSMP_PAYLOAD_BASE, file_size - NSMP_PAYLOAD_BASE)?;
+            if actual_crc != expected_crc {
+                return Err(format!(
+                    "Payload CRC32 does not match the CBIN checksum (expected 0x{expected_crc:08X}, got 0x{actual_crc:08X})"
+                ));
+            }
+            (NSMP_PAYLOAD_BASE, file_size)
+        }
+        other => {
+            return Err(format!(
+                "Unsupported NSMP container version {other} (expected 0 or 1)"
+            ));
+        }
+    };
 
-    if file_size < NSMP_FIRST_CHUNK {
-        return Err("File is shorter than the NSMP header".to_string());
-    }
-    let hdr = read_array::<0x3C>(src, 0)?;
-
-    let file_version = read_u32_le(&hdr, 0x14);
-    let file_major = file_version / 100;
-    if file_major != 3 && file_major != 4 {
-        return Err(format!(
-            "Unsupported NSMP file version {file_version} (only .nsmp3 and .nsmp4 are supported)"
-        ));
-    }
-
-    let expected_crc = read_u32_le(&hdr, 0x18);
-    let actual_crc = crc32_stream(src, NSMP_PAYLOAD_BASE, file_size - NSMP_PAYLOAD_BASE)?;
-    if actual_crc != expected_crc {
-        return Err(format!(
-            "Payload CRC32 does not match the CBIN checksum (expected 0x{expected_crc:08X}, got 0x{actual_crc:08X})"
-        ));
-    }
-
-    if &hdr[0x2C..0x30] != b"NSMP" {
+    let nsmp_hdr = read_array::<0x10>(src, payload_base)?;
+    if &nsmp_hdr[0x00..0x04] != b"NSMP" {
         return Err("Missing NSMP payload magic".to_string());
     }
-    let payload_version_x10 = read_u32_be(&hdr, 0x30);
+    let payload_version_x10 = read_u32_be(&nsmp_hdr, 0x04);
     let nsmp_ver = match payload_version_x10 {
         30 => NsmpVersion::V3,
-        40 => NsmpVersion::V4,
+        40 if container_version == 1 => NsmpVersion::V4,
         other => {
             return Err(format!(
                 "Unsupported NSMP payload version {other} (expected 30 for .nsmp3 or 40 for .nsmp4)"
             ));
         }
     };
-    let header_data_len = read_u32_be(&hdr, 0x34);
+    let header_data_len = read_u32_be(&nsmp_hdr, 0x08);
     if header_data_len != 4 {
         return Err(format!(
             "Unsupported NSMP header data length {header_data_len} (expected 4)"
         ));
     }
-    let field38 = read_u16_be(&hdr, 0x38);
+    let field38 = read_u16_be(&nsmp_hdr, 0x0C);
     if field38 != 2 {
         return Err(format!(
             "Unsupported NSMP header field38 {field38} (expected 2)"
@@ -149,9 +178,9 @@ pub fn read_nsmp_with_name(
     let mut parsed_map: Option<NsmpMap> = None;
     let mut stks: Vec<NsmpStk> = Vec::new();
 
-    let mut pos = NSMP_FIRST_CHUNK;
-    while pos < file_size {
-        if file_size - pos < 12 {
+    let mut pos = payload_base + 0x10;
+    while pos < payload_end {
+        if payload_end - pos < 12 {
             return Err(format!("Truncated chunk header at offset 0x{pos:X}"));
         }
         let chdr = read_array::<12>(src, pos)?;
@@ -162,7 +191,7 @@ pub fn read_nsmp_with_name(
         let next_pos = data_offset
             .checked_add(length)
             .ok_or_else(|| "Chunk length overflow".to_string())?;
-        if next_pos > file_size {
+        if next_pos > payload_end {
             return Err(format!("Chunk exceeds file at offset 0x{pos:X}"));
         }
 
@@ -206,7 +235,7 @@ pub fn read_nsmp_with_name(
                         "Unsupported sample descriptor version {version}"
                     ));
                 }
-                let stk = parse_stk(src, data_offset, length, version, nsmp_ver)?;
+                let stk = parse_stk(src, payload_base, data_offset, length, version, nsmp_ver)?;
                 stks.push(stk);
             }
             b"\0cat" | b"\0sty" | b"meta" => {
@@ -606,6 +635,7 @@ fn parse_map_v3(buf: &[u8], version: u32) -> Result<NsmpMap, String> {
 
 fn parse_stk(
     src: &dyn ByteSource,
+    payload_base: u64,
     data_offset: u64,
     length: u64,
     stk_version: u32,
@@ -641,9 +671,9 @@ fn parse_stk(
     let loop_start_word = read_u32_be(&desc, 0x24) as u64;
     let loop_end_word = read_u32_be(&desc, 0x2D) as u64;
 
-    let audio_start = NSMP_PAYLOAD_BASE + start_word * 4;
-    let loop_start = NSMP_PAYLOAD_BASE + loop_start_word * 4;
-    let loop_end = NSMP_PAYLOAD_BASE + loop_end_word * 4;
+    let audio_start = payload_base + start_word * 4;
+    let loop_start = payload_base + loop_start_word * 4;
+    let loop_end = payload_base + loop_end_word * 4;
 
     if data_offset + desc_size as u64 > audio_start {
         return Err(format!("Truncated sample descriptor in stk {id}"));
